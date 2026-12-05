@@ -1,0 +1,19 @@
+// Optional: exercise integration tests against dedicated, pre-existing test databases.
+gradle.projectsEvaluated {
+    rootProject.subprojects.each { project ->
+        def variable = [
+            'roster-service': 'LAB02_ROSTER_TEST_JDBC',
+            'match-analytics-service': 'LAB02_ANALYTICS_TEST_JDBC'
+        ][project.name]
+        if (variable != null) {
+            def variables = System.getenv()
+            project.tasks.withType(Test).configureEach {
+                if (variables[variable]) {
+                    environment 'DATASOURCES_DEFAULT_URL', variables[variable]
+                    environment 'DATASOURCES_DEFAULT_USERNAME', variables['LAB02_TEST_DB_USER'] ?: 'postgres'
+                    environment 'DATASOURCES_DEFAULT_PASSWORD', variables['LAB02_TEST_DB_PASSWORD'] ?: ''
+                }
+            }
+        }
+    }
+}

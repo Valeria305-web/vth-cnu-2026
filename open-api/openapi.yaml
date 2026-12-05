@@ -13,6 +13,34 @@ servers:
     description: Rank Calculator Service (Stateless Internal Engine)
 
 paths:
+  /api/v1/health:
+    get:
+      summary: Check if this service is ready to receive requests
+      description: Available on all three service origins. Database-backed services check PostgreSQL.
+      tags: [Observability]
+      security: []
+      responses:
+        '200':
+          description: Service ready
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    const: UP
+        '503':
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    const: DOWN
+
   /api/v1/auth/login:
     post:
       summary: Authenticate player and issue JWT token
@@ -126,18 +154,49 @@ paths:
           required: true
           schema:
             type: string
+        - name: X-Player-Id
+          in: header
+          required: true
+          schema:
+            type: string
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              required: [newCaptainId]
               properties:
                 newCaptainId:
                   type: string
       responses:
         '200':
           description: Captain transferred
+
+        '400':
+          description: Invalid captain transfer request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDto'
+        '403':
+          description: Only the current captain may transfer captaincy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDto'
+        '404':
+          description: Roster or target member not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDto'
+        '409':
+          description: Roster is locked or archived
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDto'
 
   /api/v1/rosters/{id}/lock:
     post:
@@ -315,6 +374,16 @@ components:
       bearerFormat: JWT
 
   schemas:
+    ErrorDto:
+      type: object
+      required: [code, message]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+
     LoginRequest:
       type: object
       required: [playerTag, pin]

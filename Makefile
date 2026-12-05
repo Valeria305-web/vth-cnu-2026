@@ -1,5 +1,6 @@
 # Valorant Tactical Hub — Monorepo Automation Makefile
 GRADLE_VERSION := 9.9.1
+GRADLE_TEST_FLAGS ?=
 
 .PHONY: setup-gradle init up-db down-db test build check-cloud-env build-docker run-roster run-analytics run-rank dev-frontend dev-mock dev-api deploy-cloud deploy-frontend teardown-cloud clean-images clean-all
 
@@ -24,12 +25,13 @@ down-db:
 	docker compose down
 
 test:
-	./gradlew test
+	./gradlew test $(GRADLE_TEST_FLAGS)
 	npm --prefix frontend run test
 
 build:
-	./gradlew clean build
+	./gradlew clean build $(GRADLE_TEST_FLAGS)
 	npm --prefix frontend run test
+	npm --prefix frontend run build
 
 run-roster:
 	VTH_ENVIRONMENT=dev ./gradlew :roster-service:run
@@ -78,7 +80,7 @@ deploy-cloud: check-cloud-env
 		--cpu-boost \
 		--min-instances=0 \
 		--max-instances=3 \
-		--set-env-vars="VTH_ENVIRONMENT=cloud,DB_USER=$$DB_USER,DB_PASSWORD=$$DB_PASSWORD" && \
+		--set-env-vars="VTH_ENVIRONMENT=cloud" && \
 	echo "=== [2/4] Deploying roster-service (Phase 1: without ANALYTICS_SERVICE_URL) ===" && \
 	gcloud run deploy roster-service \
 		--image=$$GCP_REGION-docker.pkg.dev/$$GCP_PROJECT_ID/cnu-repo/roster-service:latest \
@@ -117,8 +119,9 @@ deploy-frontend: check-cloud-env
 	echo "=== Building and deploying Frontend to Firebase Hosting ===" && \
 	ROSTER_URL=$$(gcloud run services describe roster-service --project=$$GCP_PROJECT_ID --region=$$GCP_REGION --format='value(status.url)'); \
 	ANALYTICS_URL=$$(gcloud run services describe match-analytics-service --project=$$GCP_PROJECT_ID --region=$$GCP_REGION --format='value(status.url)'); \
-	echo "Injecting ROSTER_URL=$$ROSTER_URL and ANALYTICS_URL=$$ANALYTICS_URL"; \
-	VITE_ROSTER_SERVICE_URL=$$ROSTER_URL VITE_ANALYTICS_SERVICE_URL=$$ANALYTICS_URL npm --prefix frontend run deploy -- --project=$$GCP_PROJECT_ID
+	RANK_URL=$$(gcloud run services describe rank-calculator-service --project=$$GCP_PROJECT_ID --region=$$GCP_REGION --format='value(status.url)'); \
+	test -n "$$ROSTER_URL" && test -n "$$ANALYTICS_URL" && test -n "$$RANK_URL" && \
+	VITE_ROSTER_SERVICE_URL=$$ROSTER_URL VITE_ANALYTICS_SERVICE_URL=$$ANALYTICS_URL VITE_RANK_SERVICE_URL=$$RANK_URL npm --prefix frontend run deploy -- --project=$$GCP_PROJECT_ID
 
 # --- Cloud cleanup targets (teardown) ---
 

@@ -77,6 +77,90 @@ class RosterControllerTest {
     }
 
     @Nested
+    class CaptainTransferErrors {
+        private void addMember(String token, int slot, String player, String agent) {
+            client.toBlocking().exchange(HttpRequest.POST(
+                            "/api/v1/rosters/" + TEST_ROSTER_ID + "/agents",
+                            new RosterController.AddAgentRequest(slot, player, agent))
+                    .header("X-Player-Id", "p-001")
+                    .bearerAuth(token));
+        }
+
+        private void assertError(String token, String actor, String target,
+                                 HttpStatus status, String code, String message) {
+            var request = HttpRequest.PUT("/api/v1/rosters/" + TEST_ROSTER_ID + "/captain",
+                            new RosterController.TransferCaptainRequest(target))
+                    .header("X-Player-Id", actor)
+                    .bearerAuth(token);
+            var ex = assertThrows(HttpClientResponseException.class, () -> client.toBlocking().exchange(
+                    request, io.micronaut.core.type.Argument.of(String.class),
+                    io.micronaut.core.type.Argument.mapOf(String.class, String.class)));
+            assertEquals(status, ex.getStatus());
+            // Exact fields: no stack trace, exception name, SQL error, or other debug details.
+            assertEquals(java.util.Map.of("code", code, "message", message),
+                    ex.getResponse().getBody(io.micronaut.core.type.Argument.mapOf(String.class, String.class))
+                            .orElseThrow());
+            var roster = client.toBlocking().retrieve(HttpRequest
+                    .GET("/api/v1/rosters/" + TEST_ROSTER_ID).header("X-Player-Id", "p-001")
+                    .bearerAuth(token), String.class);
+            assertTrue(roster.contains("\"captainId\":\"p-001\""));
+        }
+
+        @Test
+        void nonCaptainIsForbidden() throws Exception {
+            var token = authToken();
+            addMember(token, 1, "p-002", "jett");
+            addMember(token, 2, "p-003", "omen");
+            assertError(token, "p-002", "p-003", HttpStatus.FORBIDDEN, "FORBIDDEN_NOT_CAPTAIN",
+                    "Only roster captain (p-001) can perform this action");
+        }
+
+        @Test
+        void unknownPlayerIsNotFound() throws Exception {
+            assertError(authToken(), "p-001", "p-unknown", HttpStatus.NOT_FOUND, "NOT_FOUND_MEMBER",
+                    "New captain must be a current member of the roster");
+        }
+
+        @Test
+        void existingPlayerOutsideRosterIsNotFound() throws Exception {
+            assertError(authToken(), "p-001", "p-003", HttpStatus.NOT_FOUND, "NOT_FOUND_MEMBER",
+                    "New captain must be a current member of the roster");
+        }
+
+        @Test
+        void selfTransferIsBadRequest() throws Exception {
+            assertError(authToken(), "p-001", "p-001", HttpStatus.BAD_REQUEST, "SELF_CAPTAIN_TRANSFER",
+                    "newCaptainId must differ from the current captain ID");
+        }
+
+        @Test
+        void lockedRosterRejectsTransfer() throws Exception {
+            var token = authToken();
+            addMember(token, 1, "p-002", "jett");
+            addMember(token, 2, "p-003", "omen");
+            transition(token, "lock");
+            assertError(token, "p-001", "p-002", HttpStatus.CONFLICT, "ROSTER_NOT_IN_DRAFT",
+                    "Cannot transfer captain when roster status is LOCKED");
+        }
+
+        @Test
+        void archivedRosterRejectsTransfer() throws Exception {
+            var token = authToken();
+            addMember(token, 1, "p-002", "jett");
+            transition(token, "archive");
+            assertError(token, "p-001", "p-002", HttpStatus.CONFLICT, "ROSTER_NOT_IN_DRAFT",
+                    "Cannot transfer captain when roster status is ARCHIVED");
+        }
+
+        private void transition(String token, String action) {
+            var response = client.toBlocking().exchange(
+                    HttpRequest.POST("/api/v1/rosters/" + TEST_ROSTER_ID + "/" + action, "")
+                            .header("X-Player-Id", "p-001").bearerAuth(token));
+            assertEquals(HttpStatus.NO_CONTENT, response.getStatus());
+        }
+    }
+
+    @Nested
     @DisplayName("GIVEN a Roster in DRAFT state")
     class DraftStateTests {
 

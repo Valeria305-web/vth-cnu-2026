@@ -1,0 +1,28 @@
+Локальна перевірка: bash scripts/lab02-health.sh
+
+=== roster-service ===
+HTTP/1.1 200 OK
+Cache-Control: no-store
+date: Sat, 5 Dec 2026 13:19:22 GMT
+content-type: application/json
+content-length: 15
+
+{"status":"UP"}
+
+=== match-analytics-service ===
+HTTP/1.1 200 OK
+Cache-Control: no-store
+date: Sat, 5 Dec 2026 13:19:23 GMT
+content-type: application/json
+content-length: 15
+
+{"status":"UP"}
+
+=== rank-calculator-service ===
+HTTP/1.1 200 OK
+Cache-Control: no-store
+date: Sat, 5 Dec 2026 13:19:23 GMT
+content-type: application/json
+content-length: 15
+
+{"status":"UP"}

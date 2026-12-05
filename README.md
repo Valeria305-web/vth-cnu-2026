@@ -4,6 +4,8 @@
 
 **Технологічний стек:** Java 25, Gradle 9.9.1, Micronaut 5.0.2 (`jakarta.inject`), Jib 3.5.2, PostgreSQL 18, Flyway, JDBI 3, Testcontainers, Vite + TailwindCSS.
 
+**КС-23, лабораторна №2:** [код, перевірки та інструкція запуску](docs/lab02/README.md).
+
 ## Архітектура та Модулі
 
 1. **`roster-service`** (Port 8080): Контекст *Tactical Draft*. Машина станів (`DRAFT` -> `LOCKED` -> `ARCHIVED`), HATEOAS HAL (`_links`), рольова модель (`CAPTAIN` / `PLAYER`).

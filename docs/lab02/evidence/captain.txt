@@ -1,0 +1,6 @@
+Перевірка локального REST API на окремому тестовому ростері
+
+GET before: captainId=p-001, transfer_captain present
+PUT transfer_captain: HTTP 200
+GET after as p-001: HTTP 200, captainId=p-002, transfer_captain absent
+GET after as p-002: HTTP 200, transfer_captain present

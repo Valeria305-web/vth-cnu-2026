@@ -1,5 +1,6 @@
 package ua.cdu.edu.fotius.fspm.valorant.roster.infrastructure.rest;
 
+import io.micronaut.http.HttpMethod;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.MutableHttpResponse;
@@ -18,7 +19,7 @@ import ua.cdu.edu.fotius.fspm.valorant.roster.application.JwtTokenService;
  * Authenticates incoming API requests by validating the {@code Authorization: Bearer <token>} header.
  *
  * <p>The login endpoint ({@code POST /api/v1/auth/login}) is intentionally excluded — it is how
- * clients obtain a token, so it must be publicly accessible.</p>
+ * clients obtain a token. GET /api/v1/health is public for readiness checks.</p>
  *
  * <p>Token validation is stateless: the filter checks the token prefix
  * ({@code jwt-token-for-}) via {@link JwtTokenService}. No database lookup, no signing keys,
@@ -31,6 +32,7 @@ public class JwtAuthenticationFilter implements HttpServerFilter {
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
     private static final String LOGIN_PATH = "/api/v1/auth/login";
+    private static final String HEALTH_PATH = "/api/v1/health";
     private static final String AUTH_HEADER = "Authorization";
     private static final String BEARER_PREFIX = "Bearer ";
 
@@ -46,8 +48,9 @@ public class JwtAuthenticationFilter implements HttpServerFilter {
             HttpRequest<?> request,
             ServerFilterChain chain) {
 
-        // Login is public — clients need this endpoint to obtain a token
-        if (request.getPath().equals(LOGIN_PATH)) {
+        // Leave only the exact login and readiness routes public.
+        if ((request.getMethod() == HttpMethod.POST && request.getPath().equals(LOGIN_PATH))
+                || (request.getMethod() == HttpMethod.GET && request.getPath().equals(HEALTH_PATH))) {
             return chain.proceed(request);
         }
 

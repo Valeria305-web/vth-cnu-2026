@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { renderRosterUI, isValidMatchResult, resolveHalUrl } from './main.js';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { renderRosterUI, isValidMatchResult, resolveHalUrl, prewarmCloudServices } from './main.js';
 
 describe('HATEOAS UI Contract Tests (ua.cdu.edu.fotius.fspm.valorant)', () => {
     beforeEach(() => {
@@ -131,5 +131,83 @@ describe('resolveHalUrl (follow links, never rebuild routes)', () => {
         const out = resolveHalUrl('/api/v1/rosters/r-101/lock');
         expect(out.endsWith('/api/v1/rosters/r-101/lock')).toBe(true);
         expect(out).not.toBe('/api/v1/rosters/r-101/lock'); // something was prefixed
+    });
+});
+
+describe('Captain transfer from HAL controls', () => {
+    const self = { href: '/api/v1/rosters/r-test', method: 'GET' };
+    const roster = {
+        id: 'r-test', mapName: 'Ascent', status: 'DRAFT', captainId: 'p-001',
+        members: [
+            { slot: 1, playerId: 'p-001', agentKey: 'jett' },
+            { slot: 2, playerId: 'p-002', agentKey: 'omen' }
+        ],
+        _links: { self, transfer_captain: { href: '/custom/transfer-action', method: 'PUT' } }
+    };
+
+    beforeEach(() => {
+        document.body.innerHTML = '<div id="roster-header"></div><div id="agents-grid"></div><div id="hateoas-actions"></div>';
+        localStorage.setItem('jwt_token', 'test-token');
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        localStorage.clear();
+    });
+
+    async function submit() {
+        renderRosterUI(roster);
+        const select = document.getElementById('captain-target');
+        select.value = 'p-002';
+        select.onchange();
+        expect(document.getElementById('transfer-captain-btn').disabled).toBe(false);
+        await document.getElementById('captain-transfer-form').onsubmit({ preventDefault() {} });
+    }
+
+    it('only renders the action if the server exposes a transfer link', () => {
+        renderRosterUI({ ...roster, _links: { self } });
+        expect(document.getElementById('captain-transfer-form')).toBeNull();
+    });
+
+    it('on 200 follows the self link and removes the former captain action', async () => {
+        const fetchMock = vi.fn()
+            .mockResolvedValueOnce({ ok: true, status: 200 })
+            .mockResolvedValueOnce({
+                ok: true,
+                json: async () => ({ ...roster, captainId: 'p-002', _links: { self } })
+            });
+        vi.stubGlobal('fetch', fetchMock);
+        await submit();
+        expect(fetchMock).toHaveBeenNthCalledWith(1, resolveHalUrl('/custom/transfer-action'),
+            expect.objectContaining({
+                method: 'PUT',
+                headers: expect.objectContaining({ 'X-Player-Id': 'p-001', 'Authorization': 'Bearer test-token' }),
+                body: JSON.stringify({ newCaptainId: 'p-002' })
+            }));
+        expect(fetchMock).toHaveBeenNthCalledWith(2, resolveHalUrl(self.href),
+            expect.not.objectContaining({ method: 'PUT' }));
+        expect(document.getElementById('captain-transfer-form')).toBeNull();
+    });
+
+    it.each([[400, /invalid/i], [403, /current captain/i], [404, /no longer exists/i], [409, /locked/i]])(
+        'on %i shows an error without refreshing or changing roster permissions', async (status, message) => {
+            const fetchMock = vi.fn().mockResolvedValue({ ok: false, status });
+            vi.stubGlobal('fetch', fetchMock);
+            await submit();
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            expect(document.querySelector('[role="alert"]').textContent).toMatch(message);
+            expect(document.getElementById('transfer-captain-btn').disabled).toBe(false);
+        });
+});
+
+describe('Health prewarming', () => {
+    it('uses canonical paths for all real service URLs and tolerates a failed probe', async () => {
+        const request = vi.fn().mockResolvedValue({ ok: true, status: 200 })
+            .mockResolvedValueOnce({ ok: false, status: 503 });
+        const result = await prewarmCloudServices(['https://roster/', 'https://analytics', 'https://rank', 'mock'], request);
+        expect(request.mock.calls.map(([url]) => url)).toEqual([
+            'https://roster/api/v1/health', 'https://analytics/api/v1/health', 'https://rank/api/v1/health'
+        ]);
+        expect(result.map(check => check.status)).toEqual(['rejected', 'fulfilled', 'fulfilled']);
     });
 });
