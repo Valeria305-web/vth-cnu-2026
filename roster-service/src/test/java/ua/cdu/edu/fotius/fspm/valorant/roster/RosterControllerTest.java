@@ -107,6 +107,40 @@ class RosterControllerTest {
         }
 
         @Test
+        void emptyCaptainIdIsBadRequest() throws Exception {
+            assertInvalidCaptainPayload("{\"newCaptainId\":\"\"}");
+        }
+
+        @Test
+        void whitespaceCaptainIdIsBadRequest() throws Exception {
+            assertInvalidCaptainPayload("{\"newCaptainId\":\"   \"}");
+        }
+
+        @Test
+        void missingCaptainIdIsBadRequest() throws Exception {
+            assertInvalidCaptainPayload("{}");
+        }
+
+        @Test
+        void nullCaptainIdIsBadRequest() throws Exception {
+            assertInvalidCaptainPayload("{\"newCaptainId\":null}");
+        }
+
+        private void assertInvalidCaptainPayload(String payload) throws Exception {
+            var token = authToken();
+            var request = HttpRequest.PUT("/api/v1/rosters/" + TEST_ROSTER_ID + "/captain", payload)
+                    .contentType(io.micronaut.http.MediaType.APPLICATION_JSON_TYPE)
+                    .header("X-Player-Id", "p-001").bearerAuth(token);
+            var ex = assertThrows(HttpClientResponseException.class,
+                    () -> client.toBlocking().exchange(request, String.class));
+            assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+            var roster = client.toBlocking().retrieve(HttpRequest
+                    .GET("/api/v1/rosters/" + TEST_ROSTER_ID).header("X-Player-Id", "p-001")
+                    .bearerAuth(token), String.class);
+            assertTrue(roster.contains("\"captainId\":\"p-001\""));
+        }
+
+        @Test
         void nonCaptainIsForbidden() throws Exception {
             var token = authToken();
             addMember(token, 1, "p-002", "jett");
