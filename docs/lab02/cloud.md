@@ -68,3 +68,7 @@ bash scripts/lab02-health.sh "$roster" "$analytics" "$rank"
 ## 4. Прибрати ресурси після демонстрації
 
 `make teardown-cloud` видаляє застосунки Cloud Run та вимикає сайт Hosting, але залишає образи. Якщо в цьому Registry немає ресурсів інших робіт, після підтвердження очистіть і образи (`make clean-images`) та перевірте в консолі, що потрібні ресурси справді видалено. Neon прибирається окремо і тільки якщо дані більше не потрібні. Не запускайте очищення до демонстрації або у спільному проєкті без дозволу його власника.
+
+## Фактична перевірка Neon — 13.12.2026
+
+Створено проєкт `vth-lab02` на тарифі Free, PostgreSQL 16.16, гілка `main`, бази `roster_db` та `analytics_db`. Для кожної виконано `SELECT current_database() AS database_name, current_setting('server_version') AS postgres_version, 1 AS connection_ok`; обидва запити повернули відповідну назву БД та connection_ok=1. Початкова спроба налаштувати suspend interval повернула HTTP 412 (modifying the suspend interval is not permitted on this account); повторне створення зі стандартними параметрами успішне. Це підтверджує доступність баз через SQL API, але не JDBC-підключення застосунків, міграції чи Cloud Run. Google Cloud не активовано повторно. Скриншоти консолі ще не отримано.
