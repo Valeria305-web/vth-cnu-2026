@@ -72,3 +72,7 @@ bash scripts/lab02-health.sh "$roster" "$analytics" "$rank"
 ## Фактична перевірка Neon — 13.12.2026
 
 Створено проєкт `vth-lab02` на тарифі Free, PostgreSQL 16.16, гілка `main`, бази `roster_db` та `analytics_db`. Для кожної виконано `SELECT current_database() AS database_name, current_setting('server_version') AS postgres_version, 1 AS connection_ok`; обидва запити повернули відповідну назву БД та connection_ok=1. Початкова спроба налаштувати suspend interval повернула HTTP 412 (modifying the suspend interval is not permitted on this account); повторне створення зі стандартними параметрами успішне. Це підтверджує доступність баз через SQL API, але не JDBC-підключення застосунків, міграції чи Cloud Run. Google Cloud не активовано повторно. Скриншоти консолі ще не отримано.
+
+## Перевірка вебконсолі Neon
+
+Під час авторизації спочатку отримано повідомлення `Account is disabled, contact your administrator`. Згодом у звичайному браузері вдалося відкрити проєкт vth-lab02: Branch overview показав 2 databases, 1 compute; сторінка Computes показала ACTIVE, 0.25 CU. Повторний SQL-запит SELECT 1 AS connection_ok до roster_db повернув 1. Google Cloud Billing не активовано повторно через повідомлені користувачем повторні авторизаційні утримання коштів. Повне розгортання Cloud Run не виконано.
